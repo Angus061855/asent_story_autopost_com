@@ -10,7 +10,8 @@
   },
   "vars": {
     "ENABLED": "false",
-    "PUBLIC_ORIGIN": "https://asent0618-story-scheduler.angus061855.workers.dev"
+    "PUBLIC_ORIGIN": "https://asent0618-story-scheduler.angus061855.workers.dev",
+    "IG_USER_ID": "17841421640227260"
   },
   "triggers": {
     "crons": [

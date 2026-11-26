@@ -3,7 +3,7 @@ const EXPECTED = 'asent0618';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function graph(env, path, data) {
-  const url = new URL(`https://graph.facebook.com/v24.0/${path}`);
+  const url = new URL(`https://graph.instagram.com/v24.0/${path}`);
   const options = {headers: {Authorization: `Bearer ${env.IG_ACCESS_TOKEN}`}};
   if (data) {
     options.method = 'POST';
