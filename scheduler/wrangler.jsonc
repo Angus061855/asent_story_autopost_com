@@ -1,0 +1,30 @@
+{
+  "name": "asent0618-story-scheduler",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-26",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "vars": {
+    "ENABLED": "false",
+    "PUBLIC_ORIGIN": ""
+  },
+  "triggers": {
+    "crons": [
+      "55 6,11 * * *",
+      "0 7,12 * * *"
+    ]
+  },
+  "observability": {
+    "enabled": true
+  },
+  "kv_namespaces": [
+    {
+      "binding": "STATE",
+      "id": "82a62b85a8924add965a964497bf347e"
+    }
+  ]
+}
