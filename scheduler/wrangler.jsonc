@@ -10,7 +10,7 @@
   },
   "vars": {
     "ENABLED": "false",
-    "PUBLIC_ORIGIN": ""
+    "PUBLIC_ORIGIN": "https://asent0618-story-scheduler.angus061855.workers.dev"
   },
   "triggers": {
     "crons": [
