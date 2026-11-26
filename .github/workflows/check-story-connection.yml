@@ -1,0 +1,36 @@
+name: Check Instagram story connection
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/check-story-connection.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify account without publishing
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request, urllib.parse, urllib.error
+          uid, token = os.getenv("IG_USER_ID"), os.getenv("IG_ACCESS_TOKEN")
+          if not uid or not token:
+              raise SystemExit("Missing Instagram connection secrets")
+          url = "https://graph.facebook.com/v24.0/" + uid + "?fields=id,username&" + urllib.parse.urlencode({"access_token": token})
+          try:
+              with urllib.request.urlopen(url, timeout=30) as r:
+                  data = json.load(r)
+          except urllib.error.HTTPError as e:
+              data = json.load(e).get("error", {})
+              print("Instagram connection failed:", data.get("code"), data.get("error_subcode"))
+              raise SystemExit(1)
+          username = data.get("username", "")
+          print("Connected Instagram account:", username)
+          if username.lower() != "asent0618":
+              raise SystemExit("Account mismatch: expected asent0618")
+          print("Account verification passed. No story published.")
+          PY
