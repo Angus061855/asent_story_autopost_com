@@ -1,6 +1,27 @@
-const COUNT = 23;
+const COUNT = 20;
 const EXPECTED = 'asent0618';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+// Refreshed credentials stay in private Cloudflare storage, never in responses/logs.
+async function connectedEnv(env, refresh = false) {
+  const saved = await env.STATE.get('instagram-auth', 'json');
+  const current = {...env, IG_ACCESS_TOKEN: saved?.token || env.IG_ACCESS_TOKEN};
+  const refreshedAt = saved?.refreshedAt || Date.parse('2026-11-26T09:00:00Z');
+  if (refresh && Date.now() - refreshedAt > 7 * 86400000) {
+    const url = new URL('https://graph.instagram.com/refresh_access_token');
+    url.searchParams.set('grant_type', 'ig_refresh_token');
+    url.searchParams.set('access_token', current.IG_ACCESS_TOKEN);
+    const response = await fetch(url);
+    const result = await response.json();
+    if (response.ok && result.access_token) {
+      current.IG_ACCESS_TOKEN = result.access_token;
+      await env.STATE.put('instagram-auth', JSON.stringify({token: result.access_token, refreshedAt: Date.now()}));
+    } else {
+      console.error(`Instagram token refresh failed (${result.error?.code || response.status})`);
+    }
+  }
+  return current;
+}
 
 async function graph(env, path, data) {
   const url = new URL(`https://graph.instagram.com/v24.0/${path}`);
@@ -73,11 +94,14 @@ async function publish(env, key) {
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
-    if (path === '/health') return Response.json({account: EXPECTED, enabled: env.ENABLED === 'true', configured: Boolean(env.IG_USER_ID && env.IG_ACCESS_TOKEN), count: COUNT, timezone: 'Asia/Taipei', times: ['15:00', '20:00']});
+    if (path === '/health') return Response.json({account: EXPECTED, enabled: env.ENABLED === 'true', configured: Boolean(env.IG_USER_ID && env.IG_ACCESS_TOKEN), count: COUNT, timezone: 'Asia/Taipei', times: ['12:00', '15:00']});
     if (path === '/verify') {
       try {
+        env = await connectedEnv(env);
         const user = await account(env);
-        return Response.json({ok: true, account: user.username});
+        const last = await env.STATE.get('last', 'json');
+        const media = last?.mediaId ? await graph(env, `${last.mediaId}?fields=id,media_type,timestamp`) : null;
+        return Response.json({ok: true, account: user.username, last, media});
       } catch (error) {
         return Response.json({ok: false, error: error.message}, {status: 503});
       }
@@ -87,7 +111,11 @@ export default {
   },
   async scheduled(controller, env) {
     if (env.ENABLED !== 'true') return;
+    env = await connectedEnv(env, true);
     const time = controller.scheduledTime;
+    const utc = new Date(time);
+    if (!([3, 6].includes(utc.getUTCHours()) && utc.getUTCMinutes() === 55) &&
+        !([4, 7].includes(utc.getUTCHours()) && utc.getUTCMinutes() === 0)) return;
     if (Date.now() - time > 600000) throw new Error('Schedule delayed more than 10 minutes; skipped');
     const key = slot(time);
     if (new Date(time).getUTCMinutes() === 55) await prepare(env, key);

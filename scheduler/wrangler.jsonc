@@ -9,14 +9,14 @@
     "run_worker_first": true
   },
   "vars": {
-    "ENABLED": "false",
+    "ENABLED": "true",
     "PUBLIC_ORIGIN": "https://asent0618-story-scheduler.angus061855.workers.dev",
     "IG_USER_ID": "17841421640227260"
   },
   "triggers": {
     "crons": [
-      "55 6,11 * * *",
-      "0 7,12 * * *"
+      "55 3,6 * * *",
+      "0 4,7 * * *"
     ]
   },
   "observability": {
