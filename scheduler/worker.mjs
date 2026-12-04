@@ -94,7 +94,7 @@ async function publish(env, key) {
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
-    if (path === '/health') return Response.json({account: EXPECTED, enabled: env.ENABLED === 'true', configured: Boolean(env.IG_USER_ID && env.IG_ACCESS_TOKEN), count: COUNT, timezone: 'Asia/Taipei', times: ['12:00', '15:00']});
+    if (path === '/health') return Response.json({account: EXPECTED, enabled: env.ENABLED === 'true', configured: Boolean(env.IG_USER_ID && env.IG_ACCESS_TOKEN), count: COUNT, timezone: 'Asia/Taipei', times: ['18:00', '21:00']});
     if (path === '/verify') {
       try {
         env = await connectedEnv(env);
@@ -114,8 +114,8 @@ export default {
     env = await connectedEnv(env, true);
     const time = controller.scheduledTime;
     const utc = new Date(time);
-    if (!([3, 6].includes(utc.getUTCHours()) && utc.getUTCMinutes() === 55) &&
-        !([4, 7].includes(utc.getUTCHours()) && utc.getUTCMinutes() === 0)) return;
+    if (!([9, 12].includes(utc.getUTCHours()) && utc.getUTCMinutes() === 55) &&
+        !([10, 13].includes(utc.getUTCHours()) && utc.getUTCMinutes() === 0)) return;
     if (Date.now() - time > 600000) throw new Error('Schedule delayed more than 10 minutes; skipped');
     const key = slot(time);
     if (new Date(time).getUTCMinutes() === 55) await prepare(env, key);
