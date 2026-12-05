@@ -1,12 +1,12 @@
 const COUNT = 20;
-const EXPECTED = 'asent0618';
+const EXPECTED = 'asent_0618';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // Refreshed credentials stay in private Cloudflare storage, never in responses/logs.
 async function connectedEnv(env, refresh = false) {
-  const saved = await env.STATE.get('instagram-auth', 'json');
+  const saved = await env.STATE.get(`${EXPECTED}:instagram-auth`, 'json');
   const current = {...env, IG_ACCESS_TOKEN: saved?.token || env.IG_ACCESS_TOKEN};
-  const refreshedAt = saved?.refreshedAt || Date.parse('2026-11-26T09:00:00Z');
+  const refreshedAt = saved?.refreshedAt || Date.parse('2026-12-05T00:00:00Z');
   if (refresh && Date.now() - refreshedAt > 7 * 86400000) {
     const url = new URL('https://graph.instagram.com/refresh_access_token');
     url.searchParams.set('grant_type', 'ig_refresh_token');
@@ -15,7 +15,7 @@ async function connectedEnv(env, refresh = false) {
     const result = await response.json();
     if (response.ok && result.access_token) {
       current.IG_ACCESS_TOKEN = result.access_token;
-      await env.STATE.put('instagram-auth', JSON.stringify({token: result.access_token, refreshedAt: Date.now()}));
+      await env.STATE.put(`${EXPECTED}:instagram-auth`, JSON.stringify({token: result.access_token, refreshedAt: Date.now()}));
     } else {
       console.error(`Instagram token refresh failed (${result.error?.code || response.status})`);
     }
@@ -41,7 +41,7 @@ async function graph(env, path, data) {
 async function account(env) {
   if (!env.IG_ACCESS_TOKEN || !env.IG_USER_ID) throw new Error('Instagram connection not configured');
   const user = await graph(env, `${env.IG_USER_ID}?fields=id,username`);
-  if (user.username?.toLowerCase() !== EXPECTED) throw new Error('Instagram account must be asent0618');
+  if (user.username?.toLowerCase() !== EXPECTED) throw new Error(`Instagram account must be ${EXPECTED}`);
   return user;
 }
 
@@ -87,7 +87,7 @@ async function publish(env, key) {
   record.publishedAt = new Date().toISOString();
   await env.STATE.put(key, JSON.stringify(record), {expirationTtl: 604800});
   await env.STATE.put('next', String(record.index % COUNT + 1));
-  await env.STATE.put('last', JSON.stringify(record));
+  await env.STATE.put(`${EXPECTED}:last`, JSON.stringify(record));
   console.log(`Published story ${record.index} for ${EXPECTED}`);
 }
 
@@ -99,7 +99,7 @@ export default {
       try {
         env = await connectedEnv(env);
         const user = await account(env);
-        const last = await env.STATE.get('last', 'json');
+        const last = await env.STATE.get(`${EXPECTED}:last`, 'json');
         const media = last?.mediaId ? await graph(env, `${last.mediaId}?fields=id,media_type,timestamp`) : null;
         return Response.json({ok: true, account: user.username, last, media});
       } catch (error) {
@@ -117,7 +117,7 @@ export default {
     if (!([9, 12].includes(utc.getUTCHours()) && utc.getUTCMinutes() === 55) &&
         !([10, 13].includes(utc.getUTCHours()) && utc.getUTCMinutes() === 0)) return;
     if (Date.now() - time > 600000) throw new Error('Schedule delayed more than 10 minutes; skipped');
-    const key = slot(time);
+    const key = `${EXPECTED}:${slot(time)}`;
     if (new Date(time).getUTCMinutes() === 55) await prepare(env, key);
     else await publish(env, key);
   }

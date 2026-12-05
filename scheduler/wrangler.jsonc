@@ -11,7 +11,7 @@
   "vars": {
     "ENABLED": "true",
     "PUBLIC_ORIGIN": "https://asent0618-story-scheduler.angus061855.workers.dev",
-    "IG_USER_ID": "17841421640227260"
+    "IG_USER_ID": "17841468640974036"
   },
   "triggers": {
     "crons": [
