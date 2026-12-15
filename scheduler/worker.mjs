@@ -1,13 +1,14 @@
 const COUNT = 20;
-const EXPECTED = 'asent_0618';
+const EXPECTED = 'as061855';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // Refreshed credentials stay in private Cloudflare storage, never in responses/logs.
 async function connectedEnv(env, refresh = false) {
   const saved = await env.STATE.get(`${EXPECTED}:instagram-auth`, 'json');
   const current = {...env, IG_ACCESS_TOKEN: saved?.token || env.IG_ACCESS_TOKEN};
-  const refreshedAt = saved?.refreshedAt || Date.parse('2026-12-05T00:00:00Z');
+  const refreshedAt = saved?.refreshedAt || Date.parse('2026-12-15T00:00:00Z');
   if (refresh && Date.now() - refreshedAt > 7 * 86400000) {
+    await account(current);
     const url = new URL('https://graph.instagram.com/refresh_access_token');
     url.searchParams.set('grant_type', 'ig_refresh_token');
     url.searchParams.set('access_token', current.IG_ACCESS_TOKEN);
@@ -39,9 +40,11 @@ async function graph(env, path, data) {
 }
 
 async function account(env) {
-  if (!env.IG_ACCESS_TOKEN || !env.IG_USER_ID) throw new Error('Instagram connection not configured');
-  const user = await graph(env, `${env.IG_USER_ID}?fields=id,username`);
+  if (!env.IG_ACCESS_TOKEN) throw new Error('Instagram connection not configured');
+  const user = await graph(env, 'me?fields=id,user_id,username');
   if (user.username?.toLowerCase() !== EXPECTED) throw new Error(`Instagram account must be ${EXPECTED}`);
+  if (!user.user_id) throw new Error('Instagram account ID missing');
+  env.IG_USER_ID = user.user_id;
   return user;
 }
 
@@ -68,6 +71,7 @@ async function prepare(env, key) {
 }
 
 async function publish(env, key) {
+  await account(env);
   const record = await prepare(env, key);
   if (record.status !== 'prepared') return;
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -94,7 +98,7 @@ async function publish(env, key) {
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
-    if (path === '/health') return Response.json({account: EXPECTED, enabled: env.ENABLED === 'true', configured: Boolean(env.IG_USER_ID && env.IG_ACCESS_TOKEN), count: COUNT, timezone: 'Asia/Taipei', times: ['18:00', '21:00']});
+    if (path === '/health') return Response.json({account: EXPECTED, enabled: env.ENABLED === 'true', configured: Boolean(env.IG_ACCESS_TOKEN), count: COUNT, timezone: 'Asia/Taipei', times: ['18:00', '21:00']});
     if (path === '/verify') {
       try {
         env = await connectedEnv(env);
