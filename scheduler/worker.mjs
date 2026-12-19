@@ -1,5 +1,5 @@
 const COUNT = 20;
-const EXPECTED = 'as061855';
+const EXPECTED = 'asent_061855_';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // Refreshed credentials stay in private Cloudflare storage, never in responses/logs.
