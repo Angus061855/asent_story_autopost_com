@@ -6,7 +6,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function connectedEnv(env, refresh = false) {
   const saved = await env.STATE.get(`${EXPECTED}:instagram-auth`, 'json');
   const current = {...env, IG_ACCESS_TOKEN: saved?.token || env.IG_ACCESS_TOKEN};
-  const refreshedAt = saved?.refreshedAt || Date.parse('2026-12-15T00:00:00Z');
+  const refreshedAt = saved?.refreshedAt || 0;
   if (refresh && Date.now() - refreshedAt > 7 * 86400000) {
     await account(current);
     const url = new URL('https://graph.instagram.com/refresh_access_token');
@@ -34,7 +34,9 @@ async function graph(env, path, data) {
   const response = await fetch(url, options);
   const result = await response.json();
   if (!response.ok || result.error) {
-    throw new Error(`Meta rejected request (${result.error?.code || response.status}/${result.error?.error_subcode || 0})`);
+    const stage = path.split('?')[0] === 'me' ? 'account' : 'media';
+    const reason = /expired/i.test(result.error?.message || '') ? 'expired' : 'rejected';
+    throw new Error(`Meta ${stage} ${reason} request (${result.error?.code || response.status}/${result.error?.error_subcode || 0})`);
   }
   return result;
 }
@@ -59,7 +61,7 @@ async function prepare(env, key) {
   const previous = await env.STATE.get(key, 'json');
   if (previous) return previous;
   await account(env);
-  const index = Number(await env.STATE.get('next') || 1);
+  const index = key.endsWith(":line") ? "line" : Number(await env.STATE.get('next') || 1);
   const filename = `${String(index).padStart(2, '0')}.jpg`;
   const container = await graph(env, `${env.IG_USER_ID}/media`, {
     media_type: 'STORIES', image_url: `${env.PUBLIC_ORIGIN}/stories/${filename}`
@@ -90,7 +92,7 @@ async function publish(env, key) {
   record.mediaId = result.id;
   record.publishedAt = new Date().toISOString();
   await env.STATE.put(key, JSON.stringify(record), {expirationTtl: 604800});
-  await env.STATE.put('next', String(record.index % COUNT + 1));
+  if (record.index !== 'line') await env.STATE.put('next', String(record.index % COUNT + 1));
   await env.STATE.put(`${EXPECTED}:last`, JSON.stringify(record));
   console.log(`Published story ${record.index} for ${EXPECTED}`);
 }
@@ -98,7 +100,7 @@ async function publish(env, key) {
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
-    if (path === '/health') return Response.json({account: EXPECTED, enabled: env.ENABLED === 'true', configured: Boolean(env.IG_ACCESS_TOKEN), count: COUNT, timezone: 'Asia/Taipei', times: ['18:00', '21:00']});
+    if (path === '/health') return Response.json({account: EXPECTED, enabled: env.ENABLED === 'true', configured: Boolean(env.IG_ACCESS_TOKEN), count: COUNT, extra: "line.jpg", timezone: 'Asia/Taipei', times: ['18:00', '21:00']});
     if (path === '/verify') {
       try {
         env = await connectedEnv(env);
@@ -110,7 +112,7 @@ export default {
         return Response.json({ok: false, error: error.message}, {status: 503});
       }
     }
-    if (/^\/stories\/\d{2}\.jpg$/.test(path)) return env.ASSETS.fetch(request);
+    if (/^\/stories\/(?:\d{2}|line)\.jpg$/.test(path)) return env.ASSETS.fetch(request);
     return new Response('Not found', {status: 404});
   },
   async scheduled(controller, env) {
@@ -122,7 +124,12 @@ export default {
         !([10, 13].includes(utc.getUTCHours()) && utc.getUTCMinutes() === 0)) return;
     if (Date.now() - time > 600000) throw new Error('Schedule delayed more than 10 minutes; skipped');
     const key = `${EXPECTED}:${slot(time)}`;
-    if (new Date(time).getUTCMinutes() === 55) await prepare(env, key);
-    else await publish(env, key);
+    const run = utc.getUTCMinutes() === 55 ? prepare : publish;
+    const errors = [];
+    for (const id of [key, key + ':line']) {
+      try { await run(env, id); }
+      catch (error) { errors.push(id + ' ' + error.message); }
+    }
+    if (errors.length) throw new Error(errors.join(', '));
   }
 };
